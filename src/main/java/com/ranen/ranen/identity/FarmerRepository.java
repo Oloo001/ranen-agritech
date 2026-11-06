@@ -44,4 +44,24 @@ public class FarmerRepository {
                 .param("lang", language)
                 .update();
     }
+
+    public boolean isOptedOut(String phone) {
+        return jdbc.sql("SELECT sms_opt_out FROM farmers WHERE phone_number = :phone")
+                .param("phone", phone)
+                .query(Boolean.class)
+                .optional()
+                .orElse(false);
+    }
+
+    // Re-consent: only ever called because the farmer chose it on their own phone.
+    public void optIn(String phone) {
+        jdbc.sql("""
+                INSERT INTO farmers (phone_number, sms_opt_out, consent_at)
+                VALUES (:phone, FALSE, now())
+                ON CONFLICT (phone_number)
+                DO UPDATE SET sms_opt_out = FALSE, consent_at = now()
+                """)
+                .param("phone", phone)
+                .update();
+    }
 }

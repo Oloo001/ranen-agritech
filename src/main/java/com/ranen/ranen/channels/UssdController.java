@@ -51,7 +51,8 @@ public class UssdController {
         if (steps.length == 0) {
             return "CON Habari " + phoneNumber + "!\nRanen AgriTech\n"
                     + "1. Register new plot\n2. My crop calendar\n3. Find agrovets\n4. Language/Lugha"
-                    + "\n5. Log harvest";
+                    + "\n5. Log harvest"
+                    + "\n6. SMS alerts";
         }
 
         String reply = switch (steps[0]) {
@@ -60,6 +61,7 @@ public class UssdController {
             case "3" -> "END Agrovet directory coming soon.";
             case "4" -> chooseLanguage(phoneNumber, steps);
             case "5" -> logHarvest(phoneNumber, steps);
+            case "6" -> smsAlerts(phoneNumber, steps);
             default -> "END Invalid choice.";
         };
 
@@ -209,5 +211,31 @@ public class UssdController {
             case "2" -> "END Cancelled. Nothing was saved.";
             default -> "END Invalid choice.";
         };
+    }
+
+    private String smsAlerts(String phone, String[] steps) {
+        boolean off = farmerRepository.isOptedOut(phone);
+        if (steps.length == 1) {
+            return off ? "CON SMS alerts are OFF.\n1. Turn ON\n2. Keep OFF"
+                    : "CON SMS alerts are ON.\n1. Keep ON\n2. Turn OFF";
+        }
+        // In both screens, option 1 means "alerts ON" and option 2 means "alerts OFF".
+        switch (steps[1]) {
+            case "1" -> {
+                if (off) {
+                    farmerRepository.optIn(phone);
+                }
+                return "END SMS alerts are ON.";
+            }
+            case "2" -> {
+                if (!off) {
+                    farmerRepository.optOut(phone);
+                }
+                return "END SMS alerts are OFF. Dial again and choose 6 to turn them on.";
+            }
+            default -> {
+                return "END Invalid choice.";
+            }
+        }
     }
 }

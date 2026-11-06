@@ -58,6 +58,7 @@ class AdviceJobConcurrencyTest {
     void setUp() {
         sender.reset();
         jdbc.sql("DELETE FROM sms_log").update();
+        jdbc.sql("DELETE FROM harvests").update();   // new: harvests reference plots
         jdbc.sql("DELETE FROM crop_plots").update();
     }
 
