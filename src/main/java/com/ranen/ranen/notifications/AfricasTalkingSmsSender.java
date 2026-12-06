@@ -11,6 +11,8 @@ import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import java.time.Duration;
 import java.math.BigDecimal;
 import java.util.regex.Matcher;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.util.regex.Pattern;
 
@@ -22,6 +24,7 @@ public class AfricasTalkingSmsSender implements SmsSender {
     private static final Pattern MESSAGE_ID = Pattern.compile("\"messageId\"\\s*:\\s*\"([^\"]+)\"");
     private static final Pattern COST = Pattern.compile("\"cost\"\\s*:\\s*\"[A-Z]{3}\\s*([0-9]+(?:\\.[0-9]+)?)\"");
     private static final Pattern PARTS = Pattern.compile("Message parts:\\s*(\\d+)");
+    private static final Logger log = LoggerFactory.getLogger(AfricasTalkingSmsSender.class);
 
     private final RestClient client;
     private final String username;
@@ -61,7 +64,7 @@ public class AfricasTalkingSmsSender implements SmsSender {
         if (body == null || !SUCCESS.matcher(body).find()) {
             throw new IllegalStateException("SMS not accepted: " + body);
         }
-        System.out.println("[AT SANDBOX] " + body);
+        log.debug("Africa's Talking response: {}", body);
 
         Matcher id = MESSAGE_ID.matcher(body);
         Matcher cost = COST.matcher(body);

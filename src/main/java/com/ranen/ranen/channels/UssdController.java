@@ -65,7 +65,6 @@ public class UssdController {
             default -> "END Invalid choice.";
         };
 
-        System.out.println("USSD reply length: " + reply.length());
         return fit(reply);
     }
 
