@@ -58,15 +58,37 @@ public class AdviceRepository {
         return rows == 1;
     }
 
-    // Confirm the send and keep the provider's receipt.
-    public void markSent(int plotId, int templateId, String providerRef) {
+    // Confirm the send and keep the provider's receipt, cost and message parts.
+    public void markSent(int plotId, int templateId, SendReceipt receipt) {
         jdbc.sql("""
-                UPDATE sms_log SET status = 'sent', provider_ref = :ref
+                UPDATE sms_log
+                SET status = 'sent', provider_ref = :ref, cost = :cost, parts = :parts
                 WHERE plot_id = :plot AND template_id = :template
                 """)
-                .param("ref", providerRef)
+                .param("ref", receipt.providerRef())
+                .param("cost", receipt.cost(), java.sql.Types.NUMERIC)
+                .param("parts", receipt.parts(), java.sql.Types.INTEGER)
                 .param("plot", plotId)
                 .param("template", templateId)
+                .update();
+    }
+
+    // A delivery report from the SMS provider. Returns how many log rows matched the message id.
+    // Reports can arrive twice or out of order, so a final 'Success' is never overwritten.
+    public int recordDelivery(String providerRef, String status, String failureReason, String networkCode) {
+        return jdbc.sql("""
+                UPDATE sms_log
+                SET delivery_status = :status,
+                    failure_reason = NULLIF(:reason, ''),
+                    network_code = NULLIF(:network, ''),
+                    delivery_updated_at = now()
+                WHERE provider_ref = :ref
+                  AND (COALESCE(delivery_status, '') <> 'Success' OR :status = 'Success')
+                """)
+                .param("status", status)
+                .param("reason", failureReason)
+                .param("network", networkCode)
+                .param("ref", providerRef)
                 .update();
     }
 

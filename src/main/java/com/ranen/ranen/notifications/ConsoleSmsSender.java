@@ -8,8 +8,8 @@ import org.springframework.stereotype.Service;
 public class ConsoleSmsSender implements SmsSender {
 
     @Override
-    public String send(String phone, String message) {
+    public SendReceipt send(String phone, String message) {
         System.out.println("[FAKE SMS] to " + phone + ": " + message);
-        return "console";
+        return new SendReceipt("console", java.math.BigDecimal.ZERO, 1);
     }
 }

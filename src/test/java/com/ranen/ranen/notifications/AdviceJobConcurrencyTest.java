@@ -23,9 +23,9 @@ class AdviceJobConcurrencyTest {
         private final ConcurrentHashMap<String, AtomicInteger> perPhone = new ConcurrentHashMap<>();
 
         @Override
-        public String send(String phone, String message) {
+        public SendReceipt send(String phone, String message) {
             perPhone.computeIfAbsent(phone, p -> new AtomicInteger()).incrementAndGet();
-            return "test";
+            return new SendReceipt("test", java.math.BigDecimal.ZERO, 1);
         }
 
         int total() {

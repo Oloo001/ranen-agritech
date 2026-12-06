@@ -75,9 +75,9 @@ public class AdviceJob {
             return false;
         }
 
-        String ref;
+        SendReceipt receipt;
         try {
-            ref = smsSender.send(advice.phone(), advice.message());
+            receipt = smsSender.send(advice.phone(), advice.message());
         } catch (Exception e) {
             // Nothing reached the farmer, so it's safe to retry later.
             log.error("Failed to send advice for plot {}", advice.plotId(), e);
@@ -87,7 +87,7 @@ public class AdviceJob {
 
         // The SMS is already out. Never release the claim here, or we could send it twice.
         try {
-            repository.markSent(advice.plotId(), advice.templateId(), ref);
+            repository.markSent(advice.plotId(), advice.templateId(), receipt);
         } catch (Exception e) {
             log.error("SMS sent for plot {} but recording it failed", advice.plotId(), e);
         }

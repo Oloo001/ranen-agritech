@@ -9,6 +9,8 @@ import org.springframework.util.MultiValueMap;
 import org.springframework.web.client.RestClient;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import java.time.Duration;
+import java.math.BigDecimal;
+import java.util.regex.Matcher;
 
 import java.util.regex.Pattern;
 
@@ -18,6 +20,8 @@ public class AfricasTalkingSmsSender implements SmsSender {
 
     private static final Pattern SUCCESS = Pattern.compile("\"status\"\\s*:\\s*\"Success\"");
     private static final Pattern MESSAGE_ID = Pattern.compile("\"messageId\"\\s*:\\s*\"([^\"]+)\"");
+    private static final Pattern COST = Pattern.compile("\"cost\"\\s*:\\s*\"[A-Z]{3}\\s*([0-9]+(?:\\.[0-9]+)?)\"");
+    private static final Pattern PARTS = Pattern.compile("Message parts:\\s*(\\d+)");
 
     private final RestClient client;
     private final String username;
@@ -39,7 +43,7 @@ public class AfricasTalkingSmsSender implements SmsSender {
     }
 
     @Override
-    public String send(String phone, String message) {
+    public SendReceipt send(String phone, String message) {
         MultiValueMap<String, String> form = new LinkedMultiValueMap<>();
         form.add("username", username);
         form.add("to", phone);
@@ -59,7 +63,12 @@ public class AfricasTalkingSmsSender implements SmsSender {
         }
         System.out.println("[AT SANDBOX] " + body);
 
-        var m = MESSAGE_ID.matcher(body);
-        return m.find() ? m.group(1) : null;
+        Matcher id = MESSAGE_ID.matcher(body);
+        Matcher cost = COST.matcher(body);
+        Matcher parts = PARTS.matcher(body);
+        return new SendReceipt(
+                id.find() ? id.group(1) : null,
+                cost.find() ? new BigDecimal(cost.group(1)) : null,
+                parts.find() ? Integer.valueOf(parts.group(1)) : null);
     }
 }

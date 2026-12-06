@@ -22,14 +22,14 @@ class AdviceJobSpeedTest {
         final AtomicInteger sends = new AtomicInteger();
 
         @Override
-        public String send(String phone, String message) {
+        public SendReceipt send(String phone, String message) {
             try {
                 Thread.sleep(LATENCY_MS);
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
             }
             sends.incrementAndGet();
-            return "slow";
+            return new SendReceipt("slow", java.math.BigDecimal.ZERO, 1);
         }
     }
 
