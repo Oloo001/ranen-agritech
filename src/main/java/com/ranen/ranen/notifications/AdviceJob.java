@@ -8,7 +8,9 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -21,7 +23,7 @@ public class AdviceJob {
 
     private final AdviceRepository repository;
     private final SmsSender smsSender;
-    private final ExecutorService pool;   // the team of workers
+    private final ExecutorService pool;
 
     public AdviceJob(AdviceRepository repository, SmsSender smsSender,
                      @Value("${advice.send-concurrency:10}") int concurrency) {
@@ -35,27 +37,35 @@ public class AdviceJob {
         pool.shutdown();
     }
 
-    // 07:00 every day, Nairobi time.
     @Scheduled(cron = "0 0 7 * * *", zone = "Africa/Nairobi")
     public void scheduledRun() {
         run();
     }
 
+    /** Returns the number of SMS actually sent (one SMS may cover several plots). */
     public int run() {
         List<DueAdvice> due = repository.findDue();
 
-        // Hand every message to the team. Workers pick them up as they become free.
-        List<Future<Boolean>> results = new ArrayList<>();
+        // One SMS per farmer per identical message. Different advice is never merged.
+        Map<String, List<DueAdvice>> groups = new LinkedHashMap<>();
         for (DueAdvice advice : due) {
-            results.add(pool.submit(() -> process(advice)));
+            groups.computeIfAbsent(advice.phone() + "|" + advice.message(), k -> new ArrayList<>())
+                    .add(advice);
         }
 
-        // Wait for all of them and count the ones actually sent.
-        int sent = 0;
-        for (Future<Boolean> result : results) {
+        List<Future<Integer>> results = new ArrayList<>();
+        for (List<DueAdvice> group : groups.values()) {
+            results.add(pool.submit(() -> processGroup(group)));
+        }
+
+        int sms = 0;
+        int notices = 0;
+        for (Future<Integer> result : results) {
             try {
-                if (result.get()) {
-                    sent++;
+                int covered = result.get();
+                if (covered > 0) {
+                    sms++;
+                    notices += covered;
                 }
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
@@ -64,37 +74,44 @@ public class AdviceJob {
                 log.error("Unexpected failure while sending advice", e.getCause());
             }
         }
-        log.info("Advice job finished: {} message(s) sent", sent);
-        return sent;
+        log.info("Advice job finished: {} SMS sent covering {} plot notice(s)", sms, notices);
+        return sms;
     }
 
-    // One message, start to finish. Returns true only if THIS call sent it.
-    private boolean process(DueAdvice advice) {
-        // Only the worker that records the claim may send. Same rule as before.
-        if (!repository.claim(advice.plotId(), advice.templateId())) {
-            return false;
+    // One farmer, one message text, possibly several plots. Returns how many plots the SMS covered (0 = none sent).
+    private int processGroup(List<DueAdvice> group) {
+        List<DueAdvice> mine = repository.claimAll(group);
+        if (mine.isEmpty()) {
+            return 0;   // another run won every item in this group
         }
 
         SendReceipt receipt;
         try {
-            receipt = smsSender.send(advice.phone(), advice.message());
+            receipt = smsSender.send(mine.get(0).phone(), mine.get(0).message());
         } catch (Exception e) {
-            // Nothing reached the farmer, so it's safe to retry later.
-            log.error("Failed to send advice for plot {}", advice.plotId(), e);
-            repository.release(advice.plotId(), advice.templateId());
-            return false;
+            // Nothing reached the farmer, so the whole group can be retried later.
+            log.error("Failed to send advice for plot(s) {}",
+                    mine.stream().map(DueAdvice::plotId).toList(), e);
+            for (DueAdvice a : mine) {
+                repository.release(a.plotId(), a.templateId());
+            }
+            return 0;
         }
 
-        // The SMS is already out. Never release the claim here, or we could send it twice.
-        try {
-            repository.markSent(advice.plotId(), advice.templateId(), receipt);
-        } catch (Exception e) {
-            log.error("SMS sent for plot {} but recording it failed", advice.plotId(), e);
+        // The SMS is already out. Never release the claims from here on.
+        for (int i = 0; i < mine.size(); i++) {
+            DueAdvice a = mine.get(i);
+            // Cost and parts are stored once per SMS (first row only), so spend isn't counted twice.
+            SendReceipt r = (i == 0) ? receipt : new SendReceipt(receipt.providerRef(), null, null);
+            try {
+                repository.markSent(a.plotId(), a.templateId(), r);
+            } catch (Exception e) {
+                log.error("SMS sent for plot {} but recording it failed", a.plotId(), e);
+            }
         }
-        return true;
+        return mine.size();
     }
 
-    // Every 10 minutes, retry messages stuck 'pending' for over 15 minutes.
     @Scheduled(fixedDelay = 600_000, initialDelay = 60_000)
     public int recoverStale() {
         int n = repository.requeueStale(15);

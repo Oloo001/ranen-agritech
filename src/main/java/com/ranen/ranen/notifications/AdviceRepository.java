@@ -2,6 +2,11 @@ package com.ranen.ranen.notifications;
 
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
 
 import java.util.List;
 
@@ -56,6 +61,40 @@ public class AdviceRepository {
                 .param("template", templateId)
                 .update();
         return rows == 1;
+    }
+
+    // Claim a whole group in ONE statement, rows in a fixed order. Whoever gets the first row
+    // holds the rest, so two runs can't split one farmer's group between them.
+    // Returns only the items this caller actually won.
+    public List<DueAdvice> claimAll(List<DueAdvice> group) {
+        List<DueAdvice> sorted = new ArrayList<>(group);
+        sorted.sort(Comparator.comparingInt(DueAdvice::plotId).thenComparingInt(DueAdvice::templateId));
+
+        StringBuilder sql = new StringBuilder("INSERT INTO sms_log (plot_id, template_id, status) VALUES ");
+        for (int i = 0; i < sorted.size(); i++) {
+            if (i > 0) {
+                sql.append(", ");
+            }
+            sql.append("(:p").append(i).append(", :t").append(i).append(", 'pending')");
+        }
+        sql.append(" ON CONFLICT (plot_id, template_id) DO NOTHING RETURNING plot_id, template_id");
+
+        JdbcClient.StatementSpec spec = jdbc.sql(sql.toString());
+        for (int i = 0; i < sorted.size(); i++) {
+            spec = spec.param("p" + i, sorted.get(i).plotId())
+                    .param("t" + i, sorted.get(i).templateId());
+        }
+        Set<String> won = new HashSet<>(spec
+                .query((rs, rowNum) -> rs.getInt("plot_id") + ":" + rs.getInt("template_id"))
+                .list());
+
+        List<DueAdvice> mine = new ArrayList<>();
+        for (DueAdvice a : sorted) {
+            if (won.contains(a.plotId() + ":" + a.templateId())) {
+                mine.add(a);
+            }
+        }
+        return mine;
     }
 
     // Confirm the send and keep the provider's receipt, cost and message parts.
