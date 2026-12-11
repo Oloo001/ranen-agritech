@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8">
+  <title>Ranen admin</title>
+</head>
+<body>
+<h1>Ranen AgriTech admin</h1>
+<p>Signed in as <strong th:text="${user}">user</strong>.</p>
+<p>Dashboard and translation approvals are coming next.</p>
+<form th:action="@{/logout}" method="post">
+  <button type="submit">Log out</button>
+</form>
+</body>
+</html>

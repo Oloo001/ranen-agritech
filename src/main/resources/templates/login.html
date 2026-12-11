@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title>Ranen admin sign in</title>
+</head>
+<body>
+<h1>Ranen AgriTech admin</h1>
+<p th:if="${param.error}" style="color:red">Wrong username or password.</p>
+<p th:if="${param.logout}">You have been signed out.</p>
+<form th:action="@{/login}" method="post">
+    <p><input type="text" name="username" placeholder="Username" autofocus></p>
+    <p><input type="password" name="password" placeholder="Password"></p>
+    <button type="submit">Sign in</button>
+</form>
+</body>
+</html>
