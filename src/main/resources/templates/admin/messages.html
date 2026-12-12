@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title>Advice messages</title>
+</head>
+<body>
+<h1>Advice messages</h1>
+<p><a th:href="@{/admin}">Back to dashboard</a></p>
+
+<p>Farmers receive an <strong>approved</strong> translation in their language. Anything not approved
+    is replaced by the English text. Editing a message removes its approval until someone approves it again.
+    Have a native speaker check every word before approving.</p>
+
+<p th:if="${param.error}" style="color:#b00">That change was not saved: the text was empty, too long, or invalid.</p>
+<p><strong th:text="${needsReview}">0</strong> need review |
+    <strong th:text="${missing}">0</strong> missing</p>
+
+<table border="1" cellpadding="6">
+    <tr><th>Stage</th><th>Language</th><th>Status</th><th>Message</th></tr>
+    <tr th:each="m : ${messages}" th:id="'t' + ${m.templateId()} + '-' + ${m.language()}">
+        <td><strong th:text="${m.crop()}">Cassava</strong><br><span th:text="${m.milestone()}">Stage</span></td>
+        <td th:text="${m.language()}">sw</td>
+        <td>
+            <span th:text="${m.status()}">status</span>
+            <div th:if="${m.reviewed() and m.reviewedBy() != ''}">
+                by <span th:text="${m.reviewedBy()}">name</span>
+            </div>
+        </td>
+        <td>
+            <form th:action="@{/admin/messages/save}" method="post">
+                <input type="hidden" name="templateId" th:value="${m.templateId()}">
+                <input type="hidden" name="language" th:value="${m.language()}">
+                <textarea name="message" rows="3" cols="60" th:text="${m.message()}"></textarea>
+                <div>
+                    <span th:text="${m.length()}">0</span> characters
+                    <span th:if="${m.length() > 160}" style="color:#b00">(more than one SMS part)</span>
+                    <span th:if="${m.hasNonAscii()}" style="color:#b00">(contains non-plain characters, may cost more)</span>
+                </div>
+                <button type="submit">Save</button>
+            </form>
+            <form th:if="${m.exists() and m.language() != 'en'}" th:action="@{/admin/messages/review}" method="post">
+                <input type="hidden" name="templateId" th:value="${m.templateId()}">
+                <input type="hidden" name="language" th:value="${m.language()}">
+                <input type="hidden" name="approve" th:value="${!m.reviewed()}">
+                <button type="submit" th:text="${m.reviewed()} ? 'Remove approval' : 'Approve for sending'">Approve</button>
+            </form>
+        </td>
+    </tr>
+</table>
+</body>
+</html>

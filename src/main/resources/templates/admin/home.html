@@ -6,8 +6,40 @@
 </head>
 <body>
 <h1>Ranen AgriTech admin</h1>
-<p>Signed in as <strong th:text="${user}">user</strong>.</p>
-<p>Dashboard and translation approvals are coming next.</p>
+<p>Signed in as <strong th:text="${user}">user</strong> |
+  <a th:href="@{/admin/messages}">Advice messages</a></p>
+
+<h2>Farmers</h2>
+<p>Farmers: <strong th:text="${farmerCount}">0</strong> |
+  Opted out of SMS: <strong th:text="${optedOut}">0</strong> |
+  Active plots: <strong th:text="${activePlots}">0</strong></p>
+<p th:if="${pending > 0}" style="color:#b00">
+  Messages stuck in "pending": <strong th:text="${pending}">0</strong>
+  (they are retried automatically after 15 minutes)</p>
+
+<h2>SMS spend, last 14 days</h2>
+<table border="1" cellpadding="6">
+  <tr><th>Day</th><th>SMS sent</th><th>Plot notices</th><th>Message parts</th><th>Cost (KES)</th></tr>
+  <tr th:each="d : ${spend}">
+    <td th:text="${d.day()}">2026-01-01</td>
+    <td th:text="${d.smsSent()}">0</td>
+    <td th:text="${d.plotNotices()}">0</td>
+    <td th:text="${d.parts()}">0</td>
+    <td th:text="${#numbers.formatDecimal(d.costKes(), 1, 2)}">0.00</td>
+  </tr>
+  <tr th:if="${#lists.isEmpty(spend)}"><td colspan="5">No messages sent yet.</td></tr>
+</table>
+
+<h2>Did the messages arrive? (last 14 days)</h2>
+<table border="1" cellpadding="6">
+  <tr><th>Delivery status</th><th>SMS</th></tr>
+  <tr th:each="d : ${delivery}">
+    <td th:text="${d.status()}">Success</td>
+    <td th:text="${d.sms()}">0</td>
+  </tr>
+  <tr th:if="${#lists.isEmpty(delivery)}"><td colspan="2">Nothing yet.</td></tr>
+</table>
+
 <form th:action="@{/logout}" method="post">
   <button type="submit">Log out</button>
 </form>

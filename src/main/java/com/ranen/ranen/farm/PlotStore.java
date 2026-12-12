@@ -59,4 +59,9 @@ public class PlotStore {
                 .update();
         return rows == 1;
     }
+
+    public int countActive() {
+        return jdbc.sql("SELECT COUNT(*) FROM crop_plots WHERE status = 'active'")
+                .query(Integer.class).single();
+    }
 }

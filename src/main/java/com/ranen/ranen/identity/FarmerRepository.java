@@ -64,4 +64,12 @@ public class FarmerRepository {
                 .param("phone", phone)
                 .update();
     }
+
+    public int countFarmers() {
+        return jdbc.sql("SELECT COUNT(*) FROM farmers").query(Integer.class).single();
+    }
+
+    public int countOptedOut() {
+        return jdbc.sql("SELECT COUNT(*) FROM farmers WHERE sms_opt_out").query(Integer.class).single();
+    }
 }

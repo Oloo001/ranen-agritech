@@ -7,6 +7,7 @@ import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.time.LocalDate;
 
 import java.util.List;
 
@@ -148,5 +149,47 @@ public class AdviceRepository {
                 .param("plot", plotId)
                 .param("template", templateId)
                 .update();
+    }
+
+    public List<DailySpend> dailySpend(int days) {
+        return jdbc.sql("""
+                SELECT (sent_at AT TIME ZONE 'Africa/Nairobi')::date AS day,
+                       COUNT(DISTINCT provider_ref)  AS sms_sent,
+                       COUNT(*)                      AS plot_notices,
+                       COALESCE(SUM(parts), 0)       AS parts,
+                       COALESCE(SUM(cost), 0)        AS cost
+                FROM sms_log
+                WHERE status = 'sent' AND sent_at >= now() - (:days * interval '1 day')
+                GROUP BY 1
+                ORDER BY 1 DESC
+                """)
+                .param("days", days)
+                .query((rs, rowNum) -> new DailySpend(
+                        rs.getObject("day", LocalDate.class),
+                        rs.getInt("sms_sent"),
+                        rs.getInt("plot_notices"),
+                        rs.getLong("parts"),
+                        rs.getBigDecimal("cost")))
+                .list();
+    }
+
+    public List<DeliveryCount> deliverySummary(int days) {
+        return jdbc.sql("""
+                SELECT COALESCE(delivery_status, '(no report yet)') AS status,
+                       COUNT(DISTINCT provider_ref) AS sms
+                FROM sms_log
+                WHERE status = 'sent' AND sent_at >= now() - (:days * interval '1 day')
+                GROUP BY 1
+                ORDER BY 2 DESC
+                """)
+                .param("days", days)
+                .query((rs, rowNum) -> new DeliveryCount(rs.getString("status"), rs.getInt("sms")))
+                .list();
+    }
+
+    // Claims that never finished: more than a few minutes means a crash or a stuck send.
+    public int pendingCount() {
+        return jdbc.sql("SELECT COUNT(*) FROM sms_log WHERE status = 'pending'")
+                .query(Integer.class).single();
     }
 }
