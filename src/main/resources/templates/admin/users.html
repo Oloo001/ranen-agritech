@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title>Staff accounts</title>
+</head>
+<body>
+<h1>Staff accounts</h1>
+<p><a th:href="@{/admin}">Back to dashboard</a></p>
+<p th:if="${message}" style="color:#060" th:text="${message}"></p>
+<p th:if="${error}" style="color:#b00" th:text="${error}"></p>
+
+<p><strong>ADMIN</strong> can manage accounts and see everything.
+    <strong>REVIEWER</strong> can use the dashboard and the advice messages page only.</p>
+
+<table border="1" cellpadding="6">
+    <tr><th>Username</th><th>Role</th><th>Status</th><th>Created</th><th>Actions</th></tr>
+    <tr th:each="u : ${users}">
+        <td th:text="${u.username()}">name</td>
+        <td th:text="${u.role()}">ROLE</td>
+        <td th:text="${u.enabled()} ? 'enabled' : 'disabled'">enabled</td>
+        <td th:text="${u.created()}">date</td>
+        <td>
+            <form th:if="${u.username() != me}" th:action="@{/admin/users/enabled}" method="post">
+                <input type="hidden" name="username" th:value="${u.username()}">
+                <input type="hidden" name="enabled" th:value="${!u.enabled()}">
+                <button type="submit" th:text="${u.enabled()} ? 'Disable' : 'Enable'">Disable</button>
+            </form>
+            <form th:action="@{/admin/users/password}" method="post">
+                <input type="hidden" name="username" th:value="${u.username()}">
+                <input type="password" name="newPassword" placeholder="New password" autocomplete="new-password">
+                <button type="submit">Set password</button>
+            </form>
+        </td>
+    </tr>
+</table>
+
+<h2>Add an account</h2>
+<form th:action="@{/admin/users/create}" method="post">
+    <p><input type="text" name="username" placeholder="username" autocomplete="off"></p>
+    <p><input type="password" name="password" placeholder="initial password (10+ characters)"
+              autocomplete="new-password"></p>
+    <p><select name="role">
+        <option value="REVIEWER">REVIEWER</option>
+        <option value="ADMIN">ADMIN</option>
+    </select></p>
+    <button type="submit">Create</button>
+</form>
+<p>Hand over the initial password in person, and ask them to change it under "Change my password".
+    To change someone's role, create a new account with the role you want and disable the old one.</p>
+</body>
+</html>

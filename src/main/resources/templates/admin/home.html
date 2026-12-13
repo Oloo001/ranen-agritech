@@ -7,7 +7,10 @@
 <body>
 <h1>Ranen AgriTech admin</h1>
 <p>Signed in as <strong th:text="${user}">user</strong> |
-  <a th:href="@{/admin/messages}">Advice messages</a></p>
+  <a th:href="@{/admin/messages}">Advice messages</a> |
+  <a th:if="${isAdmin}" th:href="@{/admin/users}">Staff accounts</a>
+  <span th:if="${isAdmin}"> | </span>
+  <a th:href="@{/admin/password}">Change my password</a></p>
 
 <h2>Farmers</h2>
 <p>Farmers: <strong th:text="${farmerCount}">0</strong> |

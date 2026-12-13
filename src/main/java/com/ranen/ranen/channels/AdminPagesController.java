@@ -10,6 +10,7 @@ import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.security.core.Authentication;
 
 import java.security.Principal;
 import java.util.List;
@@ -40,8 +41,10 @@ public class AdminPagesController {
     }*/
 
     @GetMapping("/admin")
-    public String home(Principal principal, Model model) {
+    public String home(Principal principal, Authentication authentication, Model model) {
         model.addAttribute("user", principal.getName());
+        model.addAttribute("isAdmin", authentication.getAuthorities().stream()
+                .anyMatch(a -> a.getAuthority().equals("ROLE_ADMIN")));
         model.addAttribute("farmerCount", farmers.countFarmers());
         model.addAttribute("optedOut", farmers.countOptedOut());
         model.addAttribute("activePlots", plots.countActive());

@@ -37,7 +37,7 @@ public class AdviceJob {
         pool.shutdown();
     }
 
-    @Scheduled(cron = "0 0 7 * * *", zone = "Africa/Nairobi")
+    @Scheduled(cron = "0 0 7,11,15 * * *", zone = "Africa/Nairobi")
     public void scheduledRun() {
         run();
     }
