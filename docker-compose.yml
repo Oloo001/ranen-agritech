@@ -1,0 +1,64 @@
+services:
+  db:
+    image: postgres:18
+    environment:
+      POSTGRES_USER: ${DB_OWNER_USER}
+      POSTGRES_PASSWORD: ${DB_OWNER_PASSWORD}
+      POSTGRES_DB: ranen
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD}
+    volumes:
+      - dbdata:/var/lib/postgresql          # PostgreSQL 18+ mount point
+      - ./deploy/initdb:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  app:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      # The app runs as the limited user; Flyway migrates as the owner.
+      SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/ranen
+      SPRING_DATASOURCE_USERNAME: ranen_app
+      SPRING_DATASOURCE_PASSWORD: ${APP_DB_PASSWORD}
+      SPRING_FLYWAY_USER: ${DB_OWNER_USER}
+      SPRING_FLYWAY_PASSWORD: ${DB_OWNER_PASSWORD}
+      # We sit behind Caddy, so trust its forwarded headers and mark the session cookie secure.
+      SERVER_FORWARD_HEADERS_STRATEGY: framework
+      SERVER_SERVLET_SESSION_COOKIE_SECURE: "true"
+      SMS_PROVIDER: ${SMS_PROVIDER:-console}
+      AT_API_KEY: ${AT_API_KEY:-}
+      AT_WEBHOOK_TOKEN: ${AT_WEBHOOK_TOKEN}
+      AFRICASTALKING_USERNAME: ${AFRICASTALKING_USERNAME:-sandbox}
+      AFRICASTALKING_BASE_URL: ${AFRICASTALKING_BASE_URL:-https://api.sandbox.africastalking.com/version1}
+      ADMIN_USERNAME: ${ADMIN_USERNAME:-admin}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD}
+      ADVICE_SEND_CONCURRENCY: ${ADVICE_SEND_CONCURRENCY:-5}
+      # Only if your network breaks Java's TLS to Africa's Talking (like your laptop's did):
+      # JAVA_TOOL_OPTIONS: -Djdk.tls.client.protocols=TLSv1.2
+    restart: unless-stopped
+
+  caddy:
+    image: caddy:2
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      DOMAIN: ${DOMAIN:-localhost}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - app
+    restart: unless-stopped
+
+volumes:
+  dbdata:
+  caddy_data:
+  caddy_config:
